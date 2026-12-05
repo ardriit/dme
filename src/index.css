@@ -1,0 +1,53 @@
+html, body, #root { margin: 0; height: 100%; }
+body {
+  background: #FFE4EC;
+  color: #6B1238;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+* { box-sizing: border-box; }
+a { color: #C2185B; }
+a:hover { color: #8E0F42; }
+input:focus { outline: 3px solid #F48FB1; outline-offset: 1px; }
+button:focus-visible, a:focus-visible { outline: 3px solid #6B1238; outline-offset: 2px; }
+
+/* The design is drawn on a 390px-wide phone. The stage keeps that width and
+   is scaled to fill the real screen; its height stretches to fit. */
+.viewport { position: fixed; inset: 0; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; }
+.stage { width: 390px; position: relative; overflow: hidden; flex: none; transform-origin: top center; background: #6B1238; }
+.page { position: absolute; inset: 0; background: #FFE4EC; }
+.screen { height: 100%; display: flex; flex-direction: column; }
+
+.heart-level { transition: y .45s ease, height .45s ease; }
+.heart-full svg { animation: heartbeat 1.1s ease-in-out infinite; transform-origin: center; }
+@keyframes heartbeat { 0%,100% { transform: scale(1) } 15% { transform: scale(1.14) } 30% { transform: scale(1) } 45% { transform: scale(1.08) } }
+.no-shake { animation: noshake .3s ease-in-out infinite; }
+@keyframes noshake { 0%,100% { transform: rotate(0deg) scale(1) } 25% { transform: rotate(-7deg) scale(1.04) } 75% { transform: rotate(7deg) scale(1.04) } }
+
+/* Heart iris between pages */
+.page-out, .page-in {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center 46%; mask-position: center 46%;
+}
+.page-out { animation: heartclose .8s cubic-bezier(.3,0,.7,1) forwards; }
+.page-in { animation: heartopen .8s cubic-bezier(.3,0,.6,1) forwards; }
+@keyframes heartclose { from { -webkit-mask-size: 480%; mask-size: 480% } to { -webkit-mask-size: 0%; mask-size: 0% } }
+@keyframes heartopen { from { -webkit-mask-size: 0%; mask-size: 0% } to { -webkit-mask-size: 520%; mask-size: 520% } }
+
+/* Shared controls */
+.btn-primary { height: 56px; width: 100%; border-radius: 999px; border: none; background: #C2185B; color: #FFFFFF; font-size: 18px; font-weight: 600; font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
+.btn-primary:disabled { background: #F3C3D3; color: #7A2E4D; cursor: default; }
+.btn-outline { height: 52px; width: 100%; border-radius: 999px; border: 2px solid #C2185B; background: #FFFFFF; color: #C2185B; font-size: 17px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.btn-back { min-height: 44px; padding: 0 4px; border: none; background: transparent; color: #6B1238; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.title { margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; line-height: 1.05; color: #6B1238; }
+.label { font-size: 14px; font-weight: 600; }
+.text-input { height: 56px; width: 100%; border-radius: 16px; border: 2px solid #F3B6C9; background: #FFFFFF; padding: 0 18px; font-size: 17px; font-family: inherit; color: #6B1238; }
+.chip { border-radius: 14px; border: 2px solid #F3B6C9; background: #FFFFFF; color: #6B1238; font-family: inherit; font-weight: 500; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: #C2185B; background: #C2185B; color: #FFFFFF; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .heart-full svg, .no-shake, .page-out, .page-in { animation: none; }
+}
