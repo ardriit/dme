@@ -109,32 +109,54 @@ export default class App extends Component<object, State> {
   componentDidMount() {
     this.fit();
     window.addEventListener('resize', this.fit);
-    window.visualViewport?.addEventListener('resize', this.keepFocusedVisible);
+    window.visualViewport?.addEventListener('resize', this.onViewportResize);
   }
   componentDidUpdate() { this.armNo(); this.maybePostcard(); this.maybeSend(); }
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t));
+    window.clearTimeout(this.centreTimer);
     window.removeEventListener('resize', this.fit);
-    window.visualViewport?.removeEventListener('resize', this.keepFocusedVisible);
+    window.visualViewport?.removeEventListener('resize', this.onViewportResize);
   }
 
   // ---- keyboard: keep what she's typing in the middle of the visible area
+  //
+  // iPhone scrolls the field into view by itself and fires many resize
+  // events while the keyboard slides up. Scrolling on each of them fights
+  // Safari and makes the page jump, so wait until the keyboard has settled
+  // and then scroll once.
 
-  // While a field is focused the page gets extra room below, so it can
-  // scroll far enough to centre the field above the keyboard.
+  centreTimer = 0;
+  lastVisH = 0;
+
+  // The extra room below the page (so it can scroll far enough) is added on
+  // touch, before the field is focused, so the layout doesn't change while
+  // Safari is scrolling to the field.
+  makeRoom = () => { if (!this.state.typing) this.setState({ typing: true }); };
   onFocusIn = (e: React.FocusEvent) => {
     if (!(e.target instanceof HTMLInputElement)) return;
-    if (!this.state.typing) this.setState({ typing: true });
-    // The keyboard slides up over ~300 ms; centre again as it settles.
-    [80, 350, 650].forEach((ms) => this.later(this.keepFocusedVisible, ms));
+    this.makeRoom();
+    this.lastVisH = window.visualViewport?.height ?? window.innerHeight;
+    this.centreSoon(450); // in case the keyboard was already open (no resize)
   };
   onFocusOut = () => {
     this.later(() => {
       if (document.activeElement instanceof HTMLInputElement) return; // moved to another field
+      window.clearTimeout(this.centreTimer);
       this.setState({ typing: false });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, 120);
   };
+  onViewportResize = () => {
+    const h = window.visualViewport?.height ?? window.innerHeight;
+    const shrank = h < this.lastVisH - 1;
+    this.lastVisH = h;
+    if (shrank) this.centreSoon(160); // keyboard still moving: restart the wait
+  };
+  centreSoon(ms: number) {
+    window.clearTimeout(this.centreTimer);
+    this.centreTimer = window.setTimeout(this.keepFocusedVisible, ms);
+  }
   // Centres the focused field, or its [data-keep-visible] block (the whole
   // name card: heart + letter boxes), in the part of the screen she can see.
   keepFocusedVisible = () => {
@@ -145,8 +167,8 @@ export default class App extends Component<object, State> {
     const visH = vv ? vv.height : window.innerHeight;
     const r = target.getBoundingClientRect();
     const want = r.height < visH ? (visH - r.height) / 2 : 8;
-    const delta = r.top - (vv ? vv.offsetTop : 0) - want;
-    if (Math.abs(delta) > 4) window.scrollBy({ top: delta, behavior: 'smooth' });
+    const delta = Math.round(r.top - (vv ? vv.offsetTop : 0) - want);
+    if (Math.abs(delta) > 6) window.scrollBy({ top: delta, behavior: 'smooth' });
   };
 
   later(fn: () => void, ms: number) { this.timers.push(window.setTimeout(fn, ms)); }
@@ -445,7 +467,7 @@ export default class App extends Component<object, State> {
           </span>
           <h1 className="title" style={{ margin: '4px 0 0', fontSize: 46 }}>Hi there.<br />Who's this?</h1>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, color: '#7A2E4D', maxWidth: 300 }}>Only the right person can open this.</p>
-          <div data-keep-visible style={{ width: '100%', marginTop: 12, padding: '28px 18px 24px', borderRadius: 28, background: '#FFFFFF', boxShadow: '0 18px 40px rgba(194, 24, 91, 0.14)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <div data-keep-visible onPointerDown={this.makeRoom} style={{ width: '100%', marginTop: 12, padding: '28px 18px 24px', borderRadius: 28, background: '#FFFFFF', boxShadow: '0 18px 40px rgba(194, 24, 91, 0.14)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
             <div className={charged ? 'heart-full' : ''} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
               <svg width="112" height="96" viewBox="1 2.5 22 19.5" role="img" aria-label={chargeText}>
                 <defs><clipPath id="heart-clip"><path d={HEART} /></clipPath></defs>
