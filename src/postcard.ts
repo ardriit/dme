@@ -15,6 +15,7 @@ export async function loadPostcardFonts(): Promise<void> {
   if (!document.fonts?.load) return;
   await Promise.all([
     document.fonts.load('130px "Great Vibes"'),
+    document.fonts.load('80px "Parisienne"'),
     document.fonts.load('400 42px "Quicksand"'),
   ]).catch(() => undefined);
 }
@@ -205,7 +206,8 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
   shape(() => { g.moveTo(628, TY + 36); g.quadraticCurveTo(638, TY + 48, 632, TY + 56); g.lineTo(634, TY + 72); }, false);
 
   // Sign-off
-  g.textAlign = 'center'; g.fillStyle = ROSE; g.font = '400 76px ' + script;
+  // Parisienne for the names: clearer capitals and "&" than Great Vibes.
+  g.textAlign = 'center'; g.fillStyle = ROSE; g.font = '400 72px "Parisienne", ' + script;
   g.fillText(fit(name + ' & ' + (info.yourName.trim() || 'me'), 900), 540, 1880);
   return c;
 }

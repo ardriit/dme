@@ -39,7 +39,15 @@ const MIN_H = 740;       // shortest stage before we start shrinking
 
 type Step = 'name' | 'ask' | 'when' | 'food' | 'done';
 
-interface Flower { src: string; size: number; x0: number; y0: number; x1: number; y1: number; y2: number; rot: number; rot2: number }
+interface Flower {
+  kind: 'rose' | 'heart' | 'rain';
+  src: string; color: string; size: number;
+  x0: number; y0: number; x1: number; y1: number; y2: number;
+  rot: number; rot2: number;
+  delay: number; dur: number; // the drift after the burst, in seconds
+}
+const HEART_COLORS = ['#E0344F', '#F48FB1', '#C2185B', '#FF6F91'];
+const HEART_PATH = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
 
 interface State {
   step: Step;
@@ -53,9 +61,12 @@ interface State {
   food: string; otherFood: string; restaurant: string;
   postcardUrl: string;
   sendState: 'idle' | 'sending' | 'sent' | 'failed';
+  typing: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+// "luna" → "Luna": restaurant and craving start with a capital letter.
+const capFirst = (t: string) => { const v = t.trim(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 
 function HeartIcon({ size, fill, style }: { size: number; fill: string; style?: React.CSSProperties }) {
@@ -87,7 +98,7 @@ export default class App extends Component<object, State> {
       burst: 0, burstX: 0, burstY: 0, flowers: [],
       date: '', time: '', calY: now.getFullYear(), calM: now.getMonth(),
       food: '', otherFood: '', restaurant: '',
-      postcardUrl: '', sendState: 'idle',
+      postcardUrl: '', sendState: 'idle', typing: false,
     };
     // Preload so the roses are ready the instant No bursts.
     Array.from(new Set(ROSE_PHOTOS)).forEach((src) => { const im = new Image(); im.src = src; });
@@ -98,12 +109,45 @@ export default class App extends Component<object, State> {
   componentDidMount() {
     this.fit();
     window.addEventListener('resize', this.fit);
+    window.visualViewport?.addEventListener('resize', this.keepFocusedVisible);
   }
   componentDidUpdate() { this.armNo(); this.maybePostcard(); this.maybeSend(); }
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t));
     window.removeEventListener('resize', this.fit);
+    window.visualViewport?.removeEventListener('resize', this.keepFocusedVisible);
   }
+
+  // ---- keyboard: keep what she's typing in the middle of the visible area
+
+  // While a field is focused the page gets extra room below, so it can
+  // scroll far enough to centre the field above the keyboard.
+  onFocusIn = (e: React.FocusEvent) => {
+    if (!(e.target instanceof HTMLInputElement)) return;
+    if (!this.state.typing) this.setState({ typing: true });
+    // The keyboard slides up over ~300 ms; centre again as it settles.
+    [80, 350, 650].forEach((ms) => this.later(this.keepFocusedVisible, ms));
+  };
+  onFocusOut = () => {
+    this.later(() => {
+      if (document.activeElement instanceof HTMLInputElement) return; // moved to another field
+      this.setState({ typing: false });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 120);
+  };
+  // Centres the focused field, or its [data-keep-visible] block (the whole
+  // name card: heart + letter boxes), in the part of the screen she can see.
+  keepFocusedVisible = () => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLInputElement)) return;
+    const target = el.closest('[data-keep-visible]') ?? el;
+    const vv = window.visualViewport;
+    const visH = vv ? vv.height : window.innerHeight;
+    const r = target.getBoundingClientRect();
+    const want = r.height < visH ? (visH - r.height) / 2 : 8;
+    const delta = r.top - (vv ? vv.offsetTop : 0) - want;
+    if (Math.abs(delta) > 4) window.scrollBy({ top: delta, behavior: 'smooth' });
+  };
 
   later(fn: () => void, ms: number) { this.timers.push(window.setTimeout(fn, ms)); }
 
@@ -125,11 +169,17 @@ export default class App extends Component<object, State> {
   // Heart iris: the page closes into a shrinking heart, then the next page opens out of one.
   go(step: Step) {
     if (this.pageBusy || step === this.state.step) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.setState({ step }); return; }
+    // Each new page starts at the top, even if the keyboard had scrolled us down.
+    const show = (extra: Partial<State>) => {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      window.scrollTo(0, 0);
+      this.setState({ step, typing: false, ...extra } as State);
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { show({}); return; }
     this.pageBusy = true;
     this.setState({ pageAnim: 'out' });
     this.later(() => {
-      this.setState({ step, pageAnim: 'in' });
+      show({ pageAnim: 'in' });
       this.later(() => { this.pageBusy = false; this.setState({ pageAnim: '' }); }, 820);
     }, 800);
   }
@@ -161,25 +211,58 @@ export default class App extends Component<object, State> {
       ox = (b.left + b.width / 2 - r.left) / k;
       oy = (b.top + b.height / 2 - r.top) / k;
     }
-    const n = 18;
-    const flowers: Flower[] = Array.from({ length: n }, (_, i) => {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.45;
-      const dist = 100 + Math.random() * 150;
-      const size = 72 + Math.round(Math.random() * 48);
-      const x1 = Math.round(Math.max(4, Math.min(W - size - 4, ox + Math.cos(a) * dist - size / 2)));
-      const y1 = Math.round(Math.max(4, Math.min(H - size - 4, oy + Math.sin(a) * dist - size / 2)));
-      const rot = Math.round(Math.random() * 300 - 150);
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    const out = (count: number, i: number, min: number, max: number, size: number) => {
+      const a = (i / count) * Math.PI * 2 + rnd(0, 0.5);
+      const dist = rnd(min, max);
       return {
-        src: ROSE_PHOTOS[i % ROSE_PHOTOS.length], size,
+        x1: Math.round(Math.max(4, Math.min(W - size - 4, ox + Math.cos(a) * dist - size / 2))),
+        y1: Math.round(Math.max(4, Math.min(H - size - 4, oy + Math.sin(a) * dist - size / 2))),
+      };
+    };
+    // 1) real roses burst out of the button, then drift down
+    const roses: Flower[] = Array.from({ length: 24 }, (_, i) => {
+      const size = Math.round(rnd(64, 116));
+      const { x1, y1 } = out(24, i, 90, 260, size);
+      const rot = Math.round(rnd(-150, 150));
+      return {
+        kind: 'rose', src: ROSE_PHOTOS[i % ROSE_PHOTOS.length], color: '', size,
         x0: ox - size / 2, y0: oy - size / 2, x1, y1, rot,
-        y2: Math.min(H - size - 4, y1 + 30 + Math.round(Math.random() * 60)),
-        rot2: rot + Math.round(Math.random() * 60 - 30),
+        y2: Math.min(H - size * 0.6, y1 + Math.round(rnd(120, 260))),
+        rot2: rot + Math.round(rnd(-90, 90)),
+        delay: rnd(0, 0.4), dur: rnd(4.2, 5.4),
       };
     });
+    // 2) beating hearts burst out with them, then float up
+    const hearts: Flower[] = Array.from({ length: 16 }, (_, i) => {
+      const size = Math.round(rnd(26, 54));
+      const { x1, y1 } = out(16, i + 0.5, 60, 210, size);
+      const rot = Math.round(rnd(-25, 25));
+      return {
+        kind: 'heart', src: '', color: HEART_COLORS[i % HEART_COLORS.length], size,
+        x0: ox - size / 2, y0: oy - size / 2, x1, y1, rot,
+        y2: y1 - Math.round(rnd(140, 320)), rot2: -rot,
+        delay: rnd(0, 0.6), dur: rnd(3.6, 5),
+      };
+    });
+    // 3) and a rain of roses falls from the top of the screen
+    const rain: Flower[] = Array.from({ length: 16 }, (_, i) => {
+      const size = Math.round(rnd(54, 96));
+      const x = Math.round((i + rnd(0.1, 0.9)) * (W / 16) - size / 2);
+      const y0 = -size - Math.round(rnd(0, 140));
+      const rot = Math.round(rnd(-60, 60));
+      return {
+        kind: 'rain', src: ROSE_PHOTOS[(i * 2) % ROSE_PHOTOS.length], color: '', size,
+        x0: x, y0, x1: x + Math.round(rnd(-40, 40)), y1: y0, y2: H + 20, rot,
+        rot2: rot + Math.round(rnd(160, 360)) * (Math.random() < 0.5 ? -1 : 1),
+        delay: rnd(0, 1.8), dur: rnd(3.6, 5.2),
+      };
+    });
+    const flowers = [...rain, ...roses, ...hearts];
     this.setState({ noBlown: true, burst: 1, burstX: ox, burstY: oy, flowers });
     this.later(() => this.setState({ burst: 2 }), 60);
     this.later(() => this.setState({ burst: 3 }), 1150);
-    this.later(() => this.setState({ flowers: [] }), 6000);
+    this.later(() => this.setState({ flowers: [] }), 8500);
   }
 
   // Touch: pointerdown fires the instant a finger lands, so the button jumps
@@ -229,8 +312,9 @@ export default class App extends Component<object, State> {
   }
   foodName() {
     const s = this.state;
-    return s.food === 'Other' ? (s.otherFood.trim() || 'Something else') : s.food;
+    return s.food === 'Other' ? (capFirst(s.otherFood) || 'Something else') : s.food;
   }
+  restaurantName() { return capFirst(this.state.restaurant); }
   dateLabel() {
     if (!this.state.date) return '';
     const [yy, mm, dd] = this.state.date.split('-');
@@ -249,7 +333,7 @@ export default class App extends Component<object, State> {
       if (this.pcKey !== key) return;
       const canvas = drawPostcard({
         name: s.nameInput, yourName: YOUR_NAME, date: s.date, time: s.time,
-        food: this.foodName(), foodPicked: s.food, restaurant: s.restaurant,
+        food: this.foodName(), foodPicked: s.food, restaurant: this.restaurantName(),
       });
       canvas.toBlob((blob) => { this.postcardBlob = blob; });
       this.setState({ postcardUrl: canvas.toDataURL('image/png') });
@@ -274,7 +358,7 @@ export default class App extends Component<object, State> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: this.displayName(), date: this.dateLabel(), time: s.time,
-          food: this.foodName(), restaurant: s.restaurant.trim(),
+          food: this.foodName(), restaurant: this.restaurantName(),
         }),
       });
       this.setState({ sendState: res.ok ? 'sent' : 'failed' });
@@ -301,7 +385,12 @@ export default class App extends Component<object, State> {
     return (
       // The viewport takes the stage's real (scaled) height so the page can
       // scroll: when the keyboard opens, the phone slides the field into view.
-      <div className="viewport" style={{ height: Math.round(s.stageH * s.scale) }}>
+      <div
+        className="viewport"
+        style={{ height: Math.round(s.stageH * s.scale) + (s.typing ? Math.round(this.fitH * 0.6) : 0) }}
+        onFocus={this.onFocusIn}
+        onBlur={this.onFocusOut}
+      >
         <div
           ref={this.rootRef}
           className="stage"
@@ -356,7 +445,7 @@ export default class App extends Component<object, State> {
           </span>
           <h1 className="title" style={{ margin: '4px 0 0', fontSize: 46 }}>Hi there.<br />Who's this?</h1>
           <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, color: '#7A2E4D', maxWidth: 300 }}>Only the right person can open this.</p>
-          <div style={{ width: '100%', marginTop: 12, padding: '28px 18px 24px', borderRadius: 28, background: '#FFFFFF', boxShadow: '0 18px 40px rgba(194, 24, 91, 0.14)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <div data-keep-visible style={{ width: '100%', marginTop: 12, padding: '28px 18px 24px', borderRadius: 28, background: '#FFFFFF', boxShadow: '0 18px 40px rgba(194, 24, 91, 0.14)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
             <div className={charged ? 'heart-full' : ''} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
               <svg width="112" height="96" viewBox="1 2.5 22 19.5" role="img" aria-label={chargeText}>
                 <defs><clipPath id="heart-clip"><path d={HEART} /></clipPath></defs>
@@ -410,7 +499,7 @@ export default class App extends Component<object, State> {
           <p style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#7A2E4D' }}>Hey {this.displayName()},</p>
           <h1 className="title" style={{ fontSize: 46 }}>Will you go out with me?</h1>
           <p role="status" aria-hidden={!warned} style={{ margin: '0 -14px', padding: '15px 16px', borderRadius: 999, background: '#FFFFFF', boxShadow: '0 12px 30px rgba(194, 24, 91, 0.18)', fontSize: 17, lineHeight: 1.2, fontWeight: 700, whiteSpace: 'nowrap', color: '#C2185B', opacity: warned ? 1 : 0, transform: `translateY(${warned ? 0 : 14}px) scale(${warned ? 1 : 0.92})`, transition: 'opacity .45s ease, transform .45s cubic-bezier(.2,.9,.3,1.3)' }}>
-            But, we'll make it easier for you.
+            I'll make it easier for you
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
             <button type="button" onClick={this.sayYes} style={{ border: 'none', borderRadius: 999, background: '#C2185B', color: '#FFFFFF', fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer', fontSize: 24 + s.noCount * 5, padding: `${18 + s.noCount * 3}px ${52 + s.noCount * 7}px`, minHeight: 64 }}>Yes</button>
@@ -425,21 +514,42 @@ export default class App extends Component<object, State> {
         {s.noBlown && (
           <>
             <div aria-hidden="true" style={{ position: 'absolute', left: s.burstX - 40, top: s.burstY - 40, width: 80, height: 80, borderRadius: 999, border: '4px solid #F48FB1', pointerEvents: 'none', transform: `scale(${s.burst >= 2 ? 3 : 0.3})`, opacity: s.burst >= 2 ? 0 : 0.9, transition: 'transform .6s ease-out, opacity .6s ease-out' }} />
-            {s.flowers.map((f, i) => (
-              <div key={i} aria-hidden="true" style={{
-                position: 'absolute', width: f.size, height: f.size, pointerEvents: 'none',
-                left: s.burst >= 2 ? f.x1 : f.x0,
-                top: s.burst === 3 ? f.y2 : s.burst === 2 ? f.y1 : f.y0,
-                transform: `rotate(${s.burst === 3 ? f.rot2 : s.burst === 2 ? f.rot : 0}deg) scale(${s.burst >= 2 ? 1 : 0.2})`,
-                opacity: s.burst === 3 ? 0 : 1,
-                filter: 'drop-shadow(0 3px 4px rgba(120, 20, 60, 0.28))',
-                transition: s.burst === 3
-                  ? 'top 4.6s ease-in-out, transform 4.6s ease-in-out, opacity 1.4s ease 3.2s'
-                  : s.burst === 2 ? 'left 1s cubic-bezier(.15,.85,.3,1), top 1s cubic-bezier(.15,.85,.3,1), transform 1s ease-out' : 'none',
-              }}>
-                <img src={f.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
-              </div>
-            ))}
+            {s.flowers.map((f, i) => {
+              const p = s.burst;
+              const fly = 'left 1s cubic-bezier(.15,.85,.3,1), top 1s cubic-bezier(.15,.85,.3,1), transform 1s ease-out';
+              const d = f.delay.toFixed(2), t = f.dur.toFixed(2);
+              let left = f.x0, top = f.y0, rot = 0, sc = 0.2, op = 1, tr = 'none';
+              if (f.kind === 'rain') {
+                sc = 1; rot = f.rot;
+                if (p === 3) {
+                  left = f.x1; top = f.y2; rot = f.rot2;
+                  tr = `top ${t}s cubic-bezier(.4,.1,.7,1) ${d}s, left ${t}s ease-in-out ${d}s, transform ${t}s linear ${d}s`;
+                }
+              } else if (p >= 2) {
+                left = f.x1; sc = 1;
+                top = p === 3 ? f.y2 : f.y1;
+                rot = p === 3 ? f.rot2 : f.rot;
+                op = p === 3 ? 0 : 1;
+                tr = p === 2 ? fly
+                  : `top ${t}s ease-in-out ${d}s, transform ${t}s ease-in-out ${d}s, opacity 1.4s ease ${(f.dur * 0.7 + f.delay).toFixed(2)}s`;
+              }
+              return (
+                <div key={i} aria-hidden="true" style={{
+                  position: 'absolute', width: f.size, height: f.size, pointerEvents: 'none',
+                  left, top, opacity: op, transition: tr,
+                  transform: `rotate(${rot}deg) scale(${sc})`,
+                  filter: f.kind === 'heart' ? 'drop-shadow(0 2px 3px rgba(120, 20, 60, 0.25))' : 'drop-shadow(0 3px 4px rgba(120, 20, 60, 0.28))',
+                }}>
+                  {f.kind === 'heart' ? (
+                    <svg viewBox="0 0 24 24" width="100%" height="100%" className="heart-beat" style={{ display: 'block', animationDelay: `-${d}s` }}>
+                      <path d={HEART_PATH} fill={f.color} />
+                    </svg>
+                  ) : (
+                    <img src={f.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                  )}
+                </div>
+              );
+            })}
           </>
         )}
       </>
@@ -547,14 +657,14 @@ export default class App extends Component<object, State> {
         {s.food === 'Other' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: -6 }}>
             <label htmlFor="other-food" className="label">What are you craving?</label>
-            <input id="other-food" type="text" className="text-input" maxLength={40} value={s.otherFood}
+            <input id="other-food" type="text" className="text-input" maxLength={40} autoCapitalize="sentences" value={s.otherFood}
               onChange={(e) => this.setState({ otherFood: e.target.value.slice(0, 40) })}
               placeholder="Greek, tapas, brunch…" style={{ borderColor: '#C2185B' }} />
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label htmlFor="restaurant" className="label">Restaurant <span style={{ fontWeight: 400, color: '#7A2E4D' }}>(optional)</span></label>
-          <input id="restaurant" type="text" className="text-input" maxLength={80} value={s.restaurant}
+          <input id="restaurant" type="text" className="text-input" maxLength={80} autoCapitalize="words" value={s.restaurant}
             onChange={(e) => this.setState({ restaurant: e.target.value })} placeholder="Any place you have in mind?" />
         </div>
         <div style={{ flexGrow: 1 }} />

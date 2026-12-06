@@ -51,3 +51,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #6B1238; outline-offs
 @media (prefers-reduced-motion: reduce) {
   .heart-full svg, .no-shake, .page-out, .page-in { animation: none; }
 }
+
+/* The hearts that burst out of the No button keep beating as they float up. */
+.heart-beat { animation: heartbeat .9s ease-in-out infinite; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .heart-beat { animation: none; } }
