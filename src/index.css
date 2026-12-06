@@ -14,8 +14,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #6B1238; outline-offs
 
 /* The design is drawn on a 390px-wide phone. The stage keeps that width and
    is scaled to fill the real screen; its height stretches to fit. */
-.viewport { position: fixed; inset: 0; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; }
-.stage { width: 390px; position: relative; overflow: hidden; flex: none; transform-origin: top center; background: #6B1238; }
+.viewport { position: relative; width: 100%; overflow: hidden; }
+.stage { width: 390px; position: absolute; top: 0; left: 50%; margin-left: -195px; overflow: hidden; transform-origin: top center; background: #6B1238; }
 .page { position: absolute; inset: 0; background: #FFE4EC; }
 .screen { height: 100%; display: flex; flex-direction: column; }
 

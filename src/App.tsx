@@ -98,20 +98,26 @@ export default class App extends Component<object, State> {
   componentDidMount() {
     this.fit();
     window.addEventListener('resize', this.fit);
-    window.visualViewport?.addEventListener('resize', this.fit);
   }
   componentDidUpdate() { this.armNo(); this.maybePostcard(); this.maybeSend(); }
   componentWillUnmount() {
     this.timers.forEach((t) => clearTimeout(t));
     window.removeEventListener('resize', this.fit);
-    window.visualViewport?.removeEventListener('resize', this.fit);
   }
 
   later(fn: () => void, ms: number) { this.timers.push(window.setTimeout(fn, ms)); }
 
   // Scale the 390px-wide design to the phone; let its height stretch.
+  // The on-screen keyboard also fires resize (it makes the screen shorter):
+  // ignore that, or the whole page would shrink while she types. Only a
+  // new width (rotating the phone) or a taller screen re-fits the layout.
+  fitW = 0;
+  fitH = 0;
   fit = () => {
     const vw = window.innerWidth, vh = window.innerHeight;
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (this.fitW && vw === this.fitW && (typing || vh < this.fitH)) return;
+    this.fitW = vw; this.fitH = vh;
     const scale = Math.min(vw / W, vh / MIN_H);
     this.setState({ scale, stageH: Math.max(MIN_H, Math.round(vh / scale)) });
   };
@@ -293,7 +299,9 @@ export default class App extends Component<object, State> {
     const s = this.state;
     const pageClass = 'page' + (s.pageAnim === 'out' ? ' page-out' : s.pageAnim === 'in' ? ' page-in' : '');
     return (
-      <div className="viewport">
+      // The viewport takes the stage's real (scaled) height so the page can
+      // scroll: when the keyboard opens, the phone slides the field into view.
+      <div className="viewport" style={{ height: Math.round(s.stageH * s.scale) }}>
         <div
           ref={this.rootRef}
           className="stage"
@@ -358,7 +366,7 @@ export default class App extends Component<object, State> {
               </svg>
               <p aria-live="polite" style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#C2185B' }}>{chargeText}</p>
             </div>
-            <label htmlFor="her-name" className="label">Your name</label>
+            <label htmlFor="secret-letters" className="label">Your name</label>
             <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', gap: boxGap }}>
               {letters.map((l, i) => l.ok ? (
                 <div key={i} aria-hidden="true" style={{ ...box, border: '2px solid #C2185B', background: '#FCE4EC', color: '#6B1238' }}>{l.ch}</div>
@@ -370,9 +378,9 @@ export default class App extends Component<object, State> {
                 <div key={i} aria-hidden="true" style={{ ...box, border: '2px dashed #F3B6C9', background: '#FFF7FA' }} />
               ))}
               <input
-                id="her-name" type="text" autoComplete="off" autoCapitalize="off" spellCheck={false}
+                id="secret-letters" name="secret-letters" type="text" inputMode="text" autoComplete="one-time-code" autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go"
                 maxLength={len} value={s.nameInput} onChange={(e) => this.onName(e.target.value)}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.01, border: 'none', background: 'transparent', color: 'transparent', caretColor: 'transparent', fontSize: 16, cursor: 'text' }}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.01, border: 'none', background: 'transparent', color: 'transparent', caretColor: 'transparent', fontSize: 17, cursor: 'text' }}
               />
             </div>
             {s.nameError && <p role="alert" style={{ margin: 0, fontSize: 15, color: '#A3123F' }}>Hmm, that's not the name I was hoping for. Try again?</p>}
