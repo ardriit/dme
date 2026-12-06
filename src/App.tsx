@@ -6,6 +6,8 @@ import { drawPostcard, loadPostcardFonts } from './postcard';
 
 const HER_NAME = String(import.meta.env.VITE_HER_NAME ?? 'Sophia');
 const TARGET = HER_NAME.replace(/\s+/g, '').toLowerCase() || 'sophia';
+// Your name, for the postcard sign-off. Empty keeps "Sophia & me".
+const YOUR_NAME = String(import.meta.env.VITE_YOUR_NAME ?? '').trim();
 
 const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
 
@@ -239,7 +241,7 @@ export default class App extends Component<object, State> {
     loadPostcardFonts().then(() => {
       if (this.pcKey !== key) return;
       const canvas = drawPostcard({
-        name: s.nameInput, date: s.date, time: s.time,
+        name: s.nameInput, yourName: YOUR_NAME, date: s.date, time: s.time,
         food: this.foodName(), foodPicked: s.food, restaurant: s.restaurant,
       });
       canvas.toBlob((blob) => { this.postcardBlob = blob; });

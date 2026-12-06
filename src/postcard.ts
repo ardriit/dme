@@ -3,6 +3,7 @@
 
 export interface PostcardInfo {
   name: string; // her name, as typed
+  yourName: string; // your name for the sign-off ("Sophia & …"); empty → "me"
   date: string; // YYYY-MM-DD
   time: string; // HH:MM
   food: string; // the food she picked (or typed under "Other")
@@ -140,9 +141,9 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
     }, '#A3123A');
     oval(x, base - 132, 24, 6, 0, false);
   };
-  glass(808, TY - 8);
+  // One glass each, beside the two side plates.
   glass(388, TY + 4);
-  glass(434, TY - 10);
+  glass(808, TY - 8);
 
   // Flowers: leaves first, then blooms, then the vase over them
   const leaf = (x: number, y: number, a: number, len: number) => {
@@ -205,6 +206,6 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
 
   // Sign-off
   g.textAlign = 'center'; g.fillStyle = ROSE; g.font = '400 76px ' + script;
-  g.fillText(fit(name + ' & me', 820), 540, 1880);
+  g.fillText(fit(name + ' & ' + (info.yourName.trim() || 'me'), 900), 540, 1880);
   return c;
 }

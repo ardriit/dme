@@ -30,7 +30,8 @@ npx vercel dev       # the app + /api/send (needs the env vars below in .env)
    | `GMAIL_USER`         | your Gmail address                        |
    | `GMAIL_APP_PASSWORD` | the 16-letter app password (no spaces)    |
    | `MAIL_TO`            | where to send her answers (optional)      |
-   | `VITE_HER_NAME`      | the name she must type (default `Sophia`) |
+   | `VITE_HER_NAME`      | the name she must type (default `you`) |
+   | `VITE_YOUR_NAME`     | your name on the postcard (default `me`)  |
 
 4. Redeploy so the variables take effect.
 
