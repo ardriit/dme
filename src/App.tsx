@@ -4,8 +4,9 @@ import { drawPostcard, loadPostcardFonts } from './postcard';
 
 // ---------------------------------------------------------------- constants
 
-const HER_NAME = String(import.meta.env.VITE_HER_NAME ?? 'Sophia');
-const TARGET = HER_NAME.replace(/\s+/g, '').toLowerCase() || 'sophia';
+// The name she must type on the first screen. Without VITE_HER_NAME it's "you".
+const HER_NAME = String(import.meta.env.VITE_HER_NAME ?? 'you');
+const TARGET = HER_NAME.replace(/\s+/g, '').toLowerCase() || 'you';
 // Your name, for the postcard sign-off. Empty keeps "Sophia & me".
 const YOUR_NAME = String(import.meta.env.VITE_YOUR_NAME ?? '').trim();
 
