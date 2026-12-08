@@ -58,14 +58,14 @@ interface State {
   noWarn: boolean; noShake: boolean; noBlown: boolean;
   burst: number; burstX: number; burstY: number; flowers: Flower[];
   date: string; time: string; calY: number; calM: number;
-  food: string; otherFood: string; restaurant: string;
+  food: string; restaurant: string;
   postcardUrl: string;
   sendState: 'idle' | 'sending' | 'sent' | 'failed';
   typing: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-// "luna" → "Luna": restaurant and craving start with a capital letter.
+// "luna" → "Luna": the restaurant starts with a capital letter.
 const capFirst = (t: string) => { const v = t.trim(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 
@@ -97,7 +97,7 @@ export default class App extends Component<object, State> {
       noCount: 0, noLeft: 0, noTop: 0, noWarn: false, noShake: false, noBlown: false,
       burst: 0, burstX: 0, burstY: 0, flowers: [],
       date: '', time: '', calY: now.getFullYear(), calM: now.getMonth(),
-      food: '', otherFood: '', restaurant: '',
+      food: '', restaurant: '',
       postcardUrl: '', sendState: 'idle', typing: false,
     };
     // Preload so the roses are ready the instant No bursts.
@@ -334,7 +334,7 @@ export default class App extends Component<object, State> {
   }
   foodName() {
     const s = this.state;
-    return s.food === 'Other' ? (capFirst(s.otherFood) || 'Something else') : s.food;
+    return s.food === 'Other' ? 'Something else' : s.food;
   }
   restaurantName() { return capFirst(this.state.restaurant); }
   dateLabel() {
@@ -348,7 +348,7 @@ export default class App extends Component<object, State> {
   maybePostcard() {
     const s = this.state;
     if (s.step !== 'done') return;
-    const key = [s.nameInput, s.date, s.time, s.food, s.otherFood, s.restaurant].join('|');
+    const key = [s.nameInput, s.date, s.time, s.food, s.restaurant].join('|');
     if (key === this.pcKey) return;
     this.pcKey = key;
     loadPostcardFonts().then(() => {
@@ -365,7 +365,7 @@ export default class App extends Component<object, State> {
   maybeSend() {
     const s = this.state;
     if (s.step !== 'done') return;
-    const key = [s.date, s.time, s.food, s.otherFood, s.restaurant].join('|');
+    const key = [s.date, s.time, s.food, s.restaurant].join('|');
     if (key === this.sentKey) return;
     this.sentKey = key;
     this.send();
@@ -656,7 +656,7 @@ export default class App extends Component<object, State> {
 
   renderFood() {
     const s = this.state;
-    const ready = !!s.food && (s.food !== 'Other' || !!s.otherFood.trim());
+    const ready = !!s.food;
     return (
       <div className="screen" style={{ padding: '24px 28px 32px', gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
@@ -676,14 +676,6 @@ export default class App extends Component<object, State> {
             );
           })}
         </div>
-        {s.food === 'Other' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: -6 }}>
-            <label htmlFor="other-food" className="label">What are you craving?</label>
-            <input id="other-food" type="text" className="text-input" maxLength={40} autoCapitalize="sentences" value={s.otherFood}
-              onChange={(e) => this.setState({ otherFood: e.target.value.slice(0, 40) })}
-              placeholder="Greek, tapas, brunch…" style={{ borderColor: '#C2185B' }} />
-          </div>
-        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label htmlFor="restaurant" className="label">Restaurant <span style={{ fontWeight: 400, color: '#7A2E4D' }}>(optional)</span></label>
           <input id="restaurant" type="text" className="text-input" maxLength={80} autoCapitalize="words" value={s.restaurant}
@@ -691,7 +683,7 @@ export default class App extends Component<object, State> {
         </div>
         <div style={{ flexGrow: 1 }} />
         <button type="button" className="btn-primary" disabled={!ready} onClick={() => this.go('done')}>
-          {ready ? 'Confirm our date' : s.food === 'Other' ? 'Tell me what you’re craving' : 'Pick a type of food'}
+          {ready ? 'Confirm our date' : 'Pick a type of food'}
         </button>
       </div>
     );

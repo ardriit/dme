@@ -6,7 +6,7 @@ export interface PostcardInfo {
   yourName: string; // your name for the sign-off ("Sophia & …"); empty → "me"
   date: string; // YYYY-MM-DD
   time: string; // HH:MM
-  food: string; // the food she picked (or typed under "Other")
+  food: string; // the food she picked ("Something else" for Other)
   foodPicked: string; // the raw choice: Italian, Steakhouse, Sushi, Mexican or Other
   restaurant: string;
 }
@@ -41,9 +41,10 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
     Italian: 'Italian dinner', Steakhouse: 'Steakhouse dinner', Sushi: 'Sushi night', Mexican: 'Mexican dinner',
   };
   const restaurant = info.restaurant.trim();
+  const other = info.foodPicked === 'Other';
   const foodLine = restaurant
-    ? info.food + ' at ' + restaurant
-    : FOOD_LINES[info.foodPicked] || info.food || 'Dinner for two';
+    ? (other ? 'Dinner' : info.food) + ' at ' + restaurant
+    : FOOD_LINES[info.foodPicked] || (other ? '' : info.food) || 'Dinner for two';
 
   const BG = '#FFFBF7', INK = '#4A2430';
   const ROSE = '#B0174F', GOLD = '#F2C14E', LEAF = '#8DBF7B';
