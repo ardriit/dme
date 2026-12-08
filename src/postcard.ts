@@ -44,7 +44,7 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
   const other = info.foodPicked === 'Other';
   const foodLine = restaurant
     ? (other ? 'Dinner' : info.food) + ' at ' + restaurant
-    : FOOD_LINES[info.foodPicked] || (other ? '' : info.food) || 'Dinner for two';
+    : FOOD_LINES[info.foodPicked] || (other ? '' : info.food) // no restaurant line unless she typed one;
 
   const BG = '#FFFBF7', INK = '#4A2430';
   const ROSE = '#B0174F', GOLD = '#F2C14E', LEAF = '#8DBF7B';
@@ -78,7 +78,7 @@ export function drawPostcard(info: PostcardInfo): HTMLCanvasElement {
   g.fillText(fit("It's a Date", 960), 540, 470);
   g.fillStyle = '#6B3A48'; g.textAlign = 'right'; g.font = '400 42px ' + thin;
   g.fillText("Let's make it unforgettable", 930, 590);
-  g.fillText(fit(foodLine, 760), 930, 646);
+  if (foodLine) g.fillText(fit(foodLine, 760), 930, 646);
   const dateLine = [dObj ? dObj.getDate() + ' ' + MONTHS[dObj.getMonth()] : '', info.time].filter(Boolean).join('  |  ');
   g.fillStyle = '#C2185B'; g.font = '400 80px ' + script;
   g.fillText(fit(dateLine + (dateLine ? '  |' : ''), 860), 930, 770);

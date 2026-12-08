@@ -37,7 +37,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `Day: ${date}`,
     `Time: ${time}`,
     `Food: ${food}`,
-    `Restaurant: ${restaurant || 'Your choice'}`,
+    // Only when she typed one.
+    ...(restaurant ? [`Restaurant: ${restaurant}`] : []),
   ].join('\n');
 
   try {
